@@ -1,0 +1,15 @@
+boto3
+aws-cdk.core
+aws-cdk.aws-s3
+aws-cdk.aws-lambda
+aws-cdk.aws-iam
+aws-cdk.aws-events
+aws-cdk.aws-events-targets
+aws-cdk.aws-glue
+aws-cdk.aws-lakeformation
+aws-cdk.aws-s3-notifications
+aws-cdk.aws-athena
+urllib3
+pyspark
+awsglue
+pandas
