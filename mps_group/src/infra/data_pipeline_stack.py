@@ -6,7 +6,7 @@ from aws_cdk import (
     aws_events as events,
     aws_events_targets as targets,
     aws_glue as glue,
-    aws_lakeformation as lakeformation,
+    # aws_lakeformation as lakeformation,
     aws_s3_notifications as s3n,
     aws_athena as athena
 )
@@ -53,18 +53,18 @@ class DataPipelineStack(core.Stack):
                 iam.ManagedPolicy.from_aws_managed_policy_name('AmazonS3FullAccess')
             ]
         )
-        lakeformation.CfnPermissions(self, 'LFGrant',
-            data_lake_principal=lakeformation.CfnPermissions.DataLakePrincipalProperty(
-                data_lake_principal_identifier=glue_lf_role.role_arn
-            ),
-            resource=lakeformation.CfnPermissions.ResourceProperty(
-                data_location_resource=lakeformation.CfnPermissions.DataLocationResourceProperty(
-                    s3_resource=bucket.bucket_arn,
-                    catalog_id=core.Aws.ACCOUNT_ID
-                )
-            ),
-            permissions=["DATA_LOCATION_ACCESS"]
-        )
+        # lakeformation.CfnPermissions(self, 'LFGrant',
+        #     data_lake_principal=lakeformation.CfnPermissions.DataLakePrincipalProperty(
+        #         data_lake_principal_identifier=glue_lf_role.role_arn
+        #     ),
+        #     resource=lakeformation.CfnPermissions.ResourceProperty(
+        #         data_location_resource=lakeformation.CfnPermissions.DataLocationResourceProperty(
+        #             s3_resource=bucket.bucket_arn,
+        #             catalog_id=core.Aws.ACCOUNT_ID
+        #         )
+        #     ),
+        #     permissions=["DATA_LOCATION_ACCESS"]
+        # )
 
         # Glue Database
         glue_db = glue.Database(self, 'RandomUserDB',
