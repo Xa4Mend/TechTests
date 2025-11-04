@@ -30,7 +30,7 @@ class DataPipelineStack(core.Stack):
         # Use a public Lambda Layer for pandas (Klayers example)
         pandas_layer = _lambda.LayerVersion.from_layer_version_arn(
             self, "PandasLayer",
-            layer_version_arn="arn:aws:lambda:us-east-1:770693421928:layer:Klayers-p39-pandas:8"
+            layer_version_arn="arn:aws:lambda:us-east-1:336392948345:layer:AWSSDKPandas-Python312:18"
         )
 
         # Lambda function using the layer
