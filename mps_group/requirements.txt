@@ -10,6 +10,4 @@ aws-cdk.aws-lakeformation
 aws-cdk.aws-s3-notifications
 aws-cdk.aws-athena
 urllib3
-pyspark
-awsglue
 pandas
