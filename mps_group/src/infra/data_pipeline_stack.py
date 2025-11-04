@@ -36,7 +36,7 @@ class DataPipelineStack(core.Stack):
         # Lambda function using the layer
         lambda_fn = _lambda.Function(
             self, "FetchToS3Lambda",
-            runtime=_lambda.Runtime.PYTHON_3_9,
+            runtime=_lambda.Runtime.PYTHON_3_13,
             handler="lambda_fetch_to_s3.lambda_handler",
             code=_lambda.Code.from_asset("src/lambda_fetch_to_s3"),
             environment={
