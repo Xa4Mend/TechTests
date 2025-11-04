@@ -1,18 +1,19 @@
+
 from aws_cdk import (
-    core,
+    Stack,
     aws_s3 as s3,
     aws_lambda as _lambda,
     aws_iam as iam,
     aws_events as events,
     aws_events_targets as targets,
     aws_glue as glue,
-    # aws_lakeformation as lakeformation,
     aws_s3_notifications as s3n,
-    aws_athena as athena
+    aws_athena as athena,
+    CfnOutput
 )
-
-class DataPipelineStack(core.Stack):
-    def __init__(self, scope: core.Construct, id: str, **kwargs):
+from constructs import Construct
+class DataPipelineStack(Stack):
+    def __init__(self, scope: Construct, id: str, **kwargs):
         super().__init__(scope, id, **kwargs)
 
         # S3 Bucket
@@ -22,15 +23,15 @@ class DataPipelineStack(core.Stack):
         lambda_role = iam.Role(self, 'LambdaRole',
             assumed_by=iam.ServicePrincipal('lambda.amazonaws.com'),
             managed_policies=[
-                iam.ManagedPolicy.from_aws_managed_policy_name('service-role/AWSLambdaBasicExecutionRole'),
-                iam.ManagedPolicy.from_aws_managed_policy_name('AmazonS3FullAccess')
+                iam.ManagedPolicy.from_aws_managed_policy_name('service-role/AWSLambdaBasicExecutionRole')
             ]
         )
+        bucket.grant_read_write(lambda_role)
 
         # Use a public Lambda Layer for pandas (Klayers example)
         pandas_layer = _lambda.LayerVersion.from_layer_version_arn(
             self, "PandasLayer",
-            layer_version_arn="arn:aws:lambda:us-east-1:336392948345:layer:AWSSDKPandas-Python312:18"
+            layer_version_arn="arn:aws:lambda:us-east-1:336392948345:layer:AWSSDKPandas-Python39:31"
         )
 
         # Lambda function using the layer
@@ -40,7 +41,7 @@ class DataPipelineStack(core.Stack):
             handler="lambda_fetch_to_s3.lambda_handler",
             code=_lambda.Code.from_asset("src/lambda_fetch_to_s3"),
             environment={
-                "TARGET_BUCKET": "random-user-bucket"
+                "TARGET_BUCKET": f"s3://{bucket.bucket_name}/"
             },
             layers=[pandas_layer]
         )
@@ -49,10 +50,10 @@ class DataPipelineStack(core.Stack):
         glue_lf_role = iam.Role(self, 'GlueLFRole',
             assumed_by=iam.ServicePrincipal('glue.amazonaws.com'),
             managed_policies=[
-                iam.ManagedPolicy.from_aws_managed_policy_name('service-role/AWSGlueServiceRole'),
-                iam.ManagedPolicy.from_aws_managed_policy_name('AmazonS3FullAccess')
+                iam.ManagedPolicy.from_aws_managed_policy_name('service-role/AWSGlueServiceRole')
             ]
         )
+        bucket.grant_read_write(glue_lf_role)
         # lakeformation.CfnPermissions(self, 'LFGrant',
         #     data_lake_principal=lakeformation.CfnPermissions.DataLakePrincipalProperty(
         #         data_lake_principal_identifier=glue_lf_role.role_arn
@@ -67,16 +68,19 @@ class DataPipelineStack(core.Stack):
         # )
 
         # Glue Database
-        glue_db = glue.Database(self, 'RandomUserDB',
-            database_name='randomuserdb'
+        glue_db = glue.CfnDatabase(self, 'RandomUserDB',
+            catalog_id=self.account,
+            database_input={
+                'name': 'randomuserdb'
+            }
         )
 
         # Glue Crawler
         glue_crawler = glue.CfnCrawler(self, 'RandomUserCrawler',
             role=glue_lf_role.role_arn,
-            database_name=glue_db.database_name,
+            database_name=glue_db.ref,
             targets={
-                's3Targets': [{ 'path': bucket.bucket_arn }]
+                's3Targets': [{ 'path': f"s3://{bucket.bucket_name}/" }]
             },
             schedule=None
         )
@@ -112,9 +116,10 @@ class DataPipelineStack(core.Stack):
         )
 
         # Outputs
-        core.CfnOutput(self, 'S3Bucket', value=bucket.bucket_name)
-        core.CfnOutput(self, 'LambdaFunction', value=lambda_fn.function_name)
-        core.CfnOutput(self, 'GlueDatabase', value=glue_db.database_name)
-        core.CfnOutput(self, 'GlueCrawlerName', value=glue_crawler.ref)
-        core.CfnOutput(self, 'GlueJobName', value=glue_job.ref)
-        core.CfnOutput(self, 'AthenaWorkGroupOutput', value=athena_workgroup.name)
+        
+        CfnOutput(self, 'S3Bucket', value=bucket.bucket_name)
+        CfnOutput(self, 'LambdaFunction', value=lambda_fn.function_name)
+        CfnOutput(self, 'GlueDatabase', value=glue_db.ref)
+        CfnOutput(self, 'GlueCrawlerName', value=glue_crawler.ref)
+        CfnOutput(self, 'GlueJobName', value=glue_job.ref)
+        CfnOutput(self, 'AthenaWorkGroupOutput', value=athena_workgroup.name)
