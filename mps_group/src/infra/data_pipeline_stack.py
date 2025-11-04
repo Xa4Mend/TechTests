@@ -1,6 +1,7 @@
 
 from aws_cdk import (
     Stack,
+    Duration,
     aws_s3 as s3,
     aws_lambda as _lambda,
     aws_iam as iam,
@@ -34,18 +35,6 @@ class DataPipelineStack(Stack):
             layer_version_arn="arn:aws:lambda:us-east-1:336392948345:layer:AWSSDKPandas-Python39:31"
         )
 
-        # Lambda function using the layer
-        lambda_fn = _lambda.Function(
-            self, "FetchToS3Lambda",
-            runtime=_lambda.Runtime.PYTHON_3_9,
-            handler="lambda_fetch_to_s3.lambda_handler",
-            code=_lambda.Code.from_asset("src/lambda_fetch_to_s3"),
-            environment={
-                "TARGET_BUCKET": f"s3://{bucket.bucket_name}/"
-            },
-            layers=[pandas_layer]
-        )
-
         # Glue Crawler Role (Lake Formation)
         glue_lf_role = iam.Role(self, 'GlueLFRole',
             assumed_by=iam.ServicePrincipal('glue.amazonaws.com'),
@@ -73,15 +62,30 @@ class DataPipelineStack(Stack):
             database_input={
                 'name': 'randomuserdb'
             }
+
         )
+
+        classifier_name = "randomuser_csv_classifier"
+
+        # Glue CSV Classifier for Crawler
+        csv_classifier = glue.CfnClassifier(self, 'RandomUserCSVClassifier',
+            csv_classifier=glue.CfnClassifier.CsvClassifierProperty(
+                name=classifier_name,
+                delimiter=',',
+                quote_symbol='"',
+                contains_header='PRESENT'
+            )
+        )
+
 
         # Glue Crawler
         glue_crawler = glue.CfnCrawler(self, 'RandomUserCrawler',
             role=glue_lf_role.role_arn,
             database_name=glue_db.ref,
             targets={
-                's3Targets': [{ 'path': f"s3://{bucket.bucket_name}/" }]
+                's3Targets': [{ 'path': bucket.bucket_name }]
             },
+            classifiers=[classifier_name],
             schedule=None
         )
 
@@ -100,7 +104,25 @@ class DataPipelineStack(Stack):
             glue_version='3.0',
             max_capacity=2.0
         )
+        lambda_role.add_to_policy(iam.PolicyStatement(
+            actions=['glue:StartCrawler'],
+            resources=["*"]
+        ))
 
+        # Lambda function using the layer
+        lambda_fn = _lambda.Function(
+            self, "FetchToS3Lambda",
+            runtime=_lambda.Runtime.PYTHON_3_9,
+            handler="lambda_fetch_to_s3.lambda_handler",
+            code=_lambda.Code.from_asset("src/lambda_fetch_to_s3"),
+            environment={
+                "TARGET_BUCKET": bucket.bucket_name,
+                "CRAWLER_NAME": glue_crawler.ref
+            },
+            layers=[pandas_layer],
+            timeout=Duration.seconds(30),
+            role=lambda_role
+        )
         # S3 Event Notification to trigger Glue Crawler
         notification = s3n.LambdaDestination(lambda_fn)
         bucket.add_event_notification(s3.EventType.OBJECT_CREATED, notification)
