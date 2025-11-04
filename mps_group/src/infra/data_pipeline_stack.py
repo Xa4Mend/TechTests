@@ -117,4 +117,4 @@ class DataPipelineStack(core.Stack):
         core.CfnOutput(self, 'GlueDatabase', value=glue_db.database_name)
         core.CfnOutput(self, 'GlueCrawlerName', value=glue_crawler.ref)
         core.CfnOutput(self, 'GlueJobName', value=glue_job.ref)
-        core.CfnOutput(self, 'AthenaWorkGroup', value=athena_workgroup.name)
+        core.CfnOutput(self, 'AthenaWorkGroupOutput', value=athena_workgroup.name)
